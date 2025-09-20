@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Select Words</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        let selectedWords = [];
+        
+        function toggleWord(word, element) {
+            console.log('Toggling word:', word);
+            if (selectedWords.includes(word)) {
+                selectedWords = selectedWords.filter(w => w !== word);
+                element.classList.remove('bg-blue-500', 'text-white');
+                element.classList.add('bg-gray-200');
+            } else {
+                selectedWords.push(word);
+                element.classList.remove('bg-gray-200');
+                element.classList.add('bg-blue-500', 'text-white');
+            }
+            updatePreview();
+        }
+
+        function updatePreview() {
+            console.log('Selected words:', selectedWords);
+            const verseRef = {{ verse_ref | tojson | safe }};
+            const verseLines = {{ verse_lines | tojson | safe }};
+            fetch('/generate_svg', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ selected_words: selectedWords, verse_ref: verseRef, verse_lines: verseLines })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                const preview = document.getElementById('preview');
+                if (data.error) {
+                    preview.innerHTML = `<p class="text-red-500">${data.error}</p>`;
+                } else {
+                    preview.innerHTML = data.svg;
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching SVG:', error);
+                document.getElementById('preview').innerHTML = `<p class="text-red-500">Error generating preview. Please try again.</p>`;
+            });
+        }
+
+        function printSvg(filename) {
+            console.log('Printing:', filename);
+            const verseRef = {{ verse_ref | tojson | safe }};
+            const verseLines = {{ verse_lines | tojson | safe }};
+            const verse = verseLines.join('\n');
+            const url = `/print/${filename}?verse_ref=${encodeURIComponent(verseRef)}&verse_lines=${encodeURIComponent(verse)}&${selectedWords.map(w => `words=${encodeURIComponent(w)}`).join('&')}`;
+            const win = window.open(url, '_blank');
+            win.onload = function() {
+                win.print();
+            };
+        }
+
+        window.onload = function() {
+            updatePreview();
+        };
+    </script>
+</head>
+<body class="bg-gray-100 flex flex-col items-center min-h-screen p-4">
+    <h1 class="text-2xl font-bold mb-4">Select Words from {{ verse_ref }}</h1>
+    <p class="text-gray-700 mb-4">Verse Text: {{ verse_lines | join('\n') }}</p>
+    <div class="flex flex-wrap gap-2 mb-4 max-w-2xl">
+        {% for word in words %}
+            <span onclick="toggleWord('{{ word }}', this)" class="bg-gray-200 px-3 py-1 rounded-full cursor-pointer hover:bg-gray-300">{{ word }}</span>
+        {% endfor %}
+    </div>
+    <div class="flex justify-center mb-4">
+        <button onclick="updatePreview()" class="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600">Refresh Preview</button>
+    </div>
+    <div id="preview" class="bg-white p-4 rounded-lg shadow-lg max-w-3xl mb-4"></div>
+    <div class="flex gap-4">
+        <button onclick="printSvg('puzzle.svg')" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600">Print Puzzle SVG</button>
+        <button onclick="printSvg('solution.svg')" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600">Print Solution SVG</button>
+    </div>
+</body>
+</html>
