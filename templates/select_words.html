@@ -2,11 +2,530 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Select Words</title>
+    <title>Word Search Generator</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         let selectedWords = [];
+        let verseTextSize = 12;
+        let verseSideMargins = 20;
+        let selectedTranslation = 'eng_kjv'; // Default to King James Version (closest to NKJV)
+
+        // Handle translation change
+        function updateTranslation() {
+            const translationSelect = document.getElementById('translation');
+            selectedTranslation = translationSelect.value;
+            
+            // Clear dependent dropdowns when translation changes
+            const bookSelect = document.getElementById('book');
+            const chapterSelect = document.getElementById('chapter');
+            const verseFromSelect = document.getElementById('verse_from');
+            const verseToSelect = document.getElementById('verse_to');
+            const verseTextArea = document.getElementById('verse_text');
+            
+            // Reset all selections
+            bookSelect.selectedIndex = 0;
+            chapterSelect.innerHTML = '<option value="">Select chapter...</option>';
+            verseFromSelect.innerHTML = '<option value="">From verse...</option>';
+            verseToSelect.innerHTML = '<option value="">To verse...</option>';
+            verseTextArea.value = '';
+        }
         
+        // Bible data structure
+        const bibleBooks = {
+            "Genesis": { chapters: 50, name: "Genesis" },
+            "Exodus": { chapters: 40, name: "Exodus" },
+            "Leviticus": { chapters: 27, name: "Leviticus" },
+            "Numbers": { chapters: 36, name: "Numbers" },
+            "Deuteronomy": { chapters: 34, name: "Deuteronomy" },
+            "Joshua": { chapters: 24, name: "Joshua" },
+            "Judges": { chapters: 21, name: "Judges" },
+            "Ruth": { chapters: 4, name: "Ruth" },
+            "1 Samuel": { chapters: 31, name: "1 Samuel" },
+            "2 Samuel": { chapters: 24, name: "2 Samuel" },
+            "1 Kings": { chapters: 22, name: "1 Kings" },
+            "2 Kings": { chapters: 25, name: "2 Kings" },
+            "1 Chronicles": { chapters: 29, name: "1 Chronicles" },
+            "2 Chronicles": { chapters: 36, name: "2 Chronicles" },
+            "Ezra": { chapters: 10, name: "Ezra" },
+            "Nehemiah": { chapters: 13, name: "Nehemiah" },
+            "Esther": { chapters: 10, name: "Esther" },
+            "Job": { chapters: 42, name: "Job" },
+            "Psalms": { chapters: 150, name: "Psalms" },
+            "Proverbs": { chapters: 31, name: "Proverbs" },
+            "Ecclesiastes": { chapters: 12, name: "Ecclesiastes" },
+            "Song of Solomon": { chapters: 8, name: "Song of Solomon" },
+            "Isaiah": { chapters: 66, name: "Isaiah" },
+            "Jeremiah": { chapters: 52, name: "Jeremiah" },
+            "Lamentations": { chapters: 5, name: "Lamentations" },
+            "Ezekiel": { chapters: 48, name: "Ezekiel" },
+            "Daniel": { chapters: 12, name: "Daniel" },
+            "Hosea": { chapters: 14, name: "Hosea" },
+            "Joel": { chapters: 3, name: "Joel" },
+            "Amos": { chapters: 9, name: "Amos" },
+            "Obadiah": { chapters: 1, name: "Obadiah" },
+            "Jonah": { chapters: 4, name: "Jonah" },
+            "Micah": { chapters: 7, name: "Micah" },
+            "Nahum": { chapters: 3, name: "Nahum" },
+            "Habakkuk": { chapters: 3, name: "Habakkuk" },
+            "Zephaniah": { chapters: 3, name: "Zephaniah" },
+            "Haggai": { chapters: 2, name: "Haggai" },
+            "Zechariah": { chapters: 14, name: "Zechariah" },
+            "Malachi": { chapters: 4, name: "Malachi" },
+            "Matthew": { chapters: 28, name: "Matthew" },
+            "Mark": { chapters: 16, name: "Mark" },
+            "Luke": { chapters: 24, name: "Luke" },
+            "John": { chapters: 21, name: "John" },
+            "Acts": { chapters: 28, name: "Acts" },
+            "Romans": { chapters: 16, name: "Romans" },
+            "1 Corinthians": { chapters: 16, name: "1 Corinthians" },
+            "2 Corinthians": { chapters: 13, name: "2 Corinthians" },
+            "Galatians": { chapters: 6, name: "Galatians" },
+            "Ephesians": { chapters: 6, name: "Ephesians" },
+            "Philippians": { chapters: 4, name: "Philippians" },
+            "Colossians": { chapters: 4, name: "Colossians" },
+            "1 Thessalonians": { chapters: 5, name: "1 Thessalonians" },
+            "2 Thessalonians": { chapters: 3, name: "2 Thessalonians" },
+            "1 Timothy": { chapters: 6, name: "1 Timothy" },
+            "2 Timothy": { chapters: 4, name: "2 Timothy" },
+            "Titus": { chapters: 3, name: "Titus" },
+            "Philemon": { chapters: 1, name: "Philemon" },
+            "Hebrews": { chapters: 13, name: "Hebrews" },
+            "James": { chapters: 5, name: "James" },
+            "1 Peter": { chapters: 5, name: "1 Peter" },
+            "2 Peter": { chapters: 3, name: "2 Peter" },
+            "1 John": { chapters: 5, name: "1 John" },
+            "2 John": { chapters: 1, name: "2 John" },
+            "3 John": { chapters: 1, name: "3 John" },
+            "Jude": { chapters: 1, name: "Jude" },
+            "Revelation": { chapters: 22, name: "Revelation" }
+        };
+        
+        // Sample verse counts per chapter (this would ideally come from a database)
+        const verseData = {
+            // This will be populated dynamically from the API
+            // For now, keeping some defaults for fallback
+        };
+        
+        // API helper functions
+        async function fetchFromBibleAPI(endpoint) {
+            const baseURL = 'https://bible.helloao.org/api';
+            try {
+                console.log(`Fetching: ${baseURL}${endpoint}`);
+                const response = await fetch(`${baseURL}${endpoint}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const text = await response.text();
+                console.log('Raw response:', text);
+                
+                // Try to parse as JSON, but handle cases where it might not be valid JSON
+                try {
+                    return JSON.parse(text);
+                } catch (parseError) {
+                    console.error('JSON parse error:', parseError);
+                    console.error('Response was not valid JSON:', text.substring(0, 500));
+                    return null;
+                }
+            } catch (error) {
+                console.error('Bible API Error:', error);
+                return null;
+            }
+        }
+        
+        async function getChapterInfo(book, chapter) {
+            const bookId = getBookId(book);
+            if (!bookId) return null;
+            
+            // Use correct API format: /translation/book/chapter.json
+            const endpoint = `/${selectedTranslation}/${bookId}/${chapter}.json`;
+            
+            const data = await fetchFromBibleAPI(endpoint);
+            return data;
+        }
+        
+        async function getVerseText(book, chapter, verseFrom, verseTo) {
+            const bookId = getBookId(book);
+            if (!bookId) return null;
+            
+            // Use correct API format: get entire chapter then extract verses
+            const endpoint = `/${selectedTranslation}/${bookId}/${chapter}.json`;
+            
+            const chapterData = await fetchFromBibleAPI(endpoint);
+            if (!chapterData || !chapterData.chapter || !chapterData.chapter.content) {
+                console.error('Invalid chapter data received');
+                return null;
+            }
+            
+            let verses = [];
+            
+            // Extract verses from chapter content
+            const content = chapterData.chapter.content;
+            for (let v = verseFrom; v <= verseTo; v++) {
+                // Find the verse in the content array
+                const verseObj = content.find(item => item.type === 'verse' && item.number === v);
+                if (verseObj && verseObj.content) {
+                    // Extract text from verse content (handle different content types)
+                    let verseText = '';
+                    for (const contentItem of verseObj.content) {
+                        if (typeof contentItem === 'string') {
+                            verseText += contentItem;
+                        } else if (contentItem.text) {
+                            verseText += contentItem.text;
+                        }
+                        // Skip footnote references and other non-text content
+                    }
+                    
+                    if (verseText.trim()) {
+                        verses.push({
+                            number: v,
+                            text: verseText.trim()
+                        });
+                    }
+                }
+            }
+            
+            return verses.length > 0 ? verses : null;
+        }
+        
+        function getBookId(bookName) {
+            // Map book names to API book IDs (uppercase as per API spec)
+            const bookMap = {
+                "Genesis": "GEN",
+                "Exodus": "EXO", 
+                "Leviticus": "LEV",
+                "Numbers": "NUM",
+                "Deuteronomy": "DEU",
+                "Joshua": "JOS",
+                "Judges": "JDG",
+                "Ruth": "RUT",
+                "1 Samuel": "1SA",
+                "2 Samuel": "2SA",
+                "1 Kings": "1KI",
+                "2 Kings": "2KI",
+                "1 Chronicles": "1CH",
+                "2 Chronicles": "2CH",
+                "Ezra": "EZR",
+                "Nehemiah": "NEH",
+                "Esther": "EST",
+                "Job": "JOB",
+                "Psalms": "PSA",
+                "Proverbs": "PRO",
+                "Ecclesiastes": "ECC",
+                "Song of Solomon": "SNG",
+                "Isaiah": "ISA",
+                "Jeremiah": "JER",
+                "Lamentations": "LAM",
+                "Ezekiel": "EZK",
+                "Daniel": "DAN",
+                "Hosea": "HOS",
+                "Joel": "JOL",
+                "Amos": "AMO",
+                "Obadiah": "OBA",
+                "Jonah": "JON",
+                "Micah": "MIC",
+                "Nahum": "NAM",
+                "Habakkuk": "HAB",
+                "Zephaniah": "ZEP",
+                "Haggai": "HAG",
+                "Zechariah": "ZEC",
+                "Malachi": "MAL",
+                "Matthew": "MAT",
+                "Mark": "MRK",
+                "Luke": "LUK",
+                "John": "JHN",
+                "Acts": "ACT",
+                "Romans": "ROM",
+                "1 Corinthians": "1CO",
+                "2 Corinthians": "2CO",
+                "Galatians": "GAL",
+                "Ephesians": "EPH",
+                "Philippians": "PHP",
+                "Colossians": "COL",
+                "1 Thessalonians": "1TH",
+                "2 Thessalonians": "2TH",
+                "1 Timothy": "1TI",
+                "2 Timothy": "2TI",
+                "Titus": "TIT",
+                "Philemon": "PHM",
+                "Hebrews": "HEB",
+                "James": "JAS",
+                "1 Peter": "1PE",
+                "2 Peter": "2PE",
+                "1 John": "1JN",
+                "2 John": "2JN",
+                "3 John": "3JN",
+                "Jude": "JUD",
+                "Revelation": "REV"
+            };
+            return bookMap[bookName] || null;
+        }
+        
+        function populateBooks() {
+            const bookSelect = document.getElementById('book');
+            bookSelect.innerHTML = '<option value="">Select a book...</option>';
+            
+            Object.keys(bibleBooks).forEach(book => {
+                const option = document.createElement('option');
+                option.value = book;
+                option.textContent = book;
+                bookSelect.appendChild(option);
+            });
+        }
+        
+        function updateChapters() {
+            const bookSelect = document.getElementById('book');
+            const chapterSelect = document.getElementById('chapter');
+            const verseFromSelect = document.getElementById('verse_from');
+            const verseToSelect = document.getElementById('verse_to');
+            const verseTextArea = document.getElementById('verse_text');
+            
+            // Clear dependent dropdowns
+            chapterSelect.innerHTML = '<option value="">Select chapter...</option>';
+            verseFromSelect.innerHTML = '<option value="">From verse...</option>';
+            verseToSelect.innerHTML = '<option value="">To verse...</option>';
+            verseTextArea.value = '';
+            
+            const selectedBook = bookSelect.value;
+            if (!selectedBook || !bibleBooks[selectedBook]) return;
+            
+            const chapterCount = bibleBooks[selectedBook].chapters;
+            for (let i = 1; i <= chapterCount; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i;
+                chapterSelect.appendChild(option);
+            }
+        }
+        
+        async function updateVerses() {
+            const bookSelect = document.getElementById('book');
+            const chapterSelect = document.getElementById('chapter');
+            const verseFromSelect = document.getElementById('verse_from');
+            const verseToSelect = document.getElementById('verse_to');
+            const verseTextArea = document.getElementById('verse_text');
+            
+            // Clear dependent dropdowns
+            verseFromSelect.innerHTML = '<option value="">From verse...</option>';
+            verseToSelect.innerHTML = '<option value="">To verse...</option>';
+            verseTextArea.value = '';
+            
+            const selectedBook = bookSelect.value;
+            const selectedChapter = chapterSelect.value;
+            
+            if (!selectedBook || !selectedChapter) return;
+            
+            // Show loading indicator
+            verseFromSelect.innerHTML = '<option value="">Loading verses...</option>';
+            verseToSelect.innerHTML = '<option value="">Loading verses...</option>';
+            
+            // Try to get verse count from API
+            const chapterData = await getChapterInfo(selectedBook, selectedChapter);
+            let verseCount = 31; // Default fallback
+            
+            if (chapterData && chapterData.numberOfVerses) {
+                verseCount = chapterData.numberOfVerses;
+            } else {
+                // Use fallback estimates if API fails
+                const defaultVerseCounts = {
+                    "Psalms": { "119": 176, "78": 72, "105": 45, "106": 48, "107": 43, "136": 26 },
+                    "Matthew": { "1": 25, "5": 48, "24": 51, "26": 75, "28": 20 },
+                    "John": { "1": 51, "3": 36, "14": 31, "17": 26, "21": 25 },
+                    "Romans": { "1": 32, "8": 39, "12": 21, "15": 33, "16": 27 },
+                    "1 Corinthians": { "13": 13, "15": 58 },
+                    "Revelation": { "21": 27, "22": 21 }
+                };
+                
+                if (defaultVerseCounts[selectedBook] && defaultVerseCounts[selectedBook][selectedChapter]) {
+                    verseCount = defaultVerseCounts[selectedBook][selectedChapter];
+                } else {
+                    // Use general estimates based on book type
+                    if (selectedBook === "Psalms") {
+                        verseCount = parseInt(selectedChapter) > 100 ? 20 : 30;
+                    } else if (["Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy"].includes(selectedBook)) {
+                        verseCount = 40; // Torah books tend to have longer chapters
+                    } else if (["Matthew", "Mark", "Luke", "John", "Acts"].includes(selectedBook)) {
+                        verseCount = 35; // Gospels and Acts
+                    } else if (selectedBook.includes("Chronicles") || selectedBook.includes("Kings")) {
+                        verseCount = 45; // Historical books
+                    } else {
+                        verseCount = 25; // Most other books
+                    }
+                }
+            }
+            
+            // Populate dropdowns with verse count
+            verseFromSelect.innerHTML = '<option value="">From verse...</option>';
+            verseToSelect.innerHTML = '<option value="">To verse...</option>';
+            
+            for (let i = 1; i <= verseCount; i++) {
+                const fromOption = document.createElement('option');
+                fromOption.value = i;
+                fromOption.textContent = i;
+                verseFromSelect.appendChild(fromOption);
+                
+                const toOption = document.createElement('option');
+                toOption.value = i;
+                toOption.textContent = i;
+                verseToSelect.appendChild(toOption);
+            }
+            
+            // Store the verse count for this chapter
+            if (!verseData[selectedBook]) verseData[selectedBook] = {};
+            verseData[selectedBook][selectedChapter] = verseCount;
+        }
+        
+        function updateToVerseOptions() {
+            const verseFromSelect = document.getElementById('verse_from');
+            const verseToSelect = document.getElementById('verse_to');
+            const bookSelect = document.getElementById('book');
+            const chapterSelect = document.getElementById('chapter');
+            
+            const selectedBook = bookSelect.value;
+            const selectedChapter = chapterSelect.value;
+            const fromVerse = parseInt(verseFromSelect.value);
+            
+            if (!selectedBook || !selectedChapter || !fromVerse) {
+                updateVerses(); // Reset both dropdowns
+                return;
+            }
+            
+            // Get verse count for this chapter
+            let verseCount = 50;
+            if (verseData[selectedBook] && verseData[selectedBook][selectedChapter]) {
+                verseCount = verseData[selectedBook][selectedChapter];
+            }
+            
+            // Update "To" dropdown to only show verses >= "From" verse
+            verseToSelect.innerHTML = '<option value="">To verse...</option>';
+            for (let i = fromVerse; i <= verseCount; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i;
+                verseToSelect.appendChild(option);
+            }
+            
+            // If only one verse is available, auto-select it
+            if (fromVerse === verseCount) {
+                verseToSelect.value = fromVerse;
+                fetchVerseText();
+            }
+        }
+        
+        async function fetchVerseText() {
+            const bookSelect = document.getElementById('book');
+            const chapterSelect = document.getElementById('chapter');
+            const verseFromSelect = document.getElementById('verse_from');
+            const verseToSelect = document.getElementById('verse_to');
+            const verseTextArea = document.getElementById('verse_text');
+            
+            const selectedBook = bookSelect.value;
+            const selectedChapter = chapterSelect.value;
+            const verseFrom = parseInt(verseFromSelect.value);
+            const verseTo = parseInt(verseToSelect.value);
+            
+            if (!selectedBook || !selectedChapter || !verseFrom || !verseTo) return;
+            
+            // Show loading indicator
+            verseTextArea.value = 'Loading verse text...';
+            
+            console.log(`Fetching: ${selectedBook} ${selectedChapter}:${verseFrom}-${verseTo}`);
+            
+            // Provide some sample verses for testing and fallback
+            const sampleVerses = {
+                "John_3_16": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+                "Romans_8_28": "And we know that all things work together for good to them that love God, to them who are the called according to his purpose.",
+                "Psalms_23_1": "The LORD is my shepherd; I shall not want.",
+                "Matthew_5_3": "Blessed are the poor in spirit: for theirs is the kingdom of heaven.",
+                "1_John_4_8": "He that loveth not knoweth not God; for God is love.",
+                "Genesis_1_1": "In the beginning God created the heaven and the earth.",
+                "Philippians_4_13": "I can do all things through Christ which strengtheneth me.",
+                "Jeremiah_29_11": "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end."
+            };
+            
+            try {
+                // First test: try to get basic translation info
+                console.log('Testing API connection...');
+                const translationsData = await fetchFromBibleAPI('/available_translations.json');
+                console.log('Available translations:', translationsData);
+                
+                const verses = await getVerseText(selectedBook, selectedChapter, verseFrom, verseTo);
+                
+                if (verses && verses.length > 0) {
+                    let verseText = '';
+                    
+                    if (verseFrom === verseTo) {
+                        // Single verse
+                        verseText = verses[0].text;
+                    } else {
+                        // Multiple verses
+                        verseText = verses.map(v => `${v.number}. ${v.text}`).join('\n\n');
+                    }
+                    
+                    verseTextArea.value = verseText;
+                    // Update preview to show the new verse with current formatting
+                    setTimeout(updatePreview, 100);
+                } else {
+                    // Fallback to sample verses if available
+                    let fallbackText = '';
+                    if (verseFrom === verseTo) {
+                        const verseKey = `${selectedBook}_${selectedChapter}_${verseFrom}`;
+                        fallbackText = sampleVerses[verseKey];
+                    }
+                    
+                    if (fallbackText) {
+                        verseTextArea.value = fallbackText;
+                        // Update preview to show the fallback verse with current formatting
+                        setTimeout(updatePreview, 100);
+                    } else {
+                        verseTextArea.value = `Please enter the text for ${selectedBook} ${selectedChapter}:${verseFrom}${verseFrom !== verseTo ? `-${verseTo}` : ''} manually.`;
+                    }
+                }
+            } catch (error) {
+                console.error('Error fetching verse text:', error);
+                
+                // Try fallback to sample verses
+                if (verseFrom === verseTo) {
+                    const verseKey = `${selectedBook}_${selectedChapter}_${verseFrom}`;
+                    const fallbackText = sampleVerses[verseKey];
+                    if (fallbackText) {
+                        verseTextArea.value = fallbackText;
+                        // Update preview to show the fallback verse with current formatting
+                        setTimeout(updatePreview, 100);
+                        return;
+                    }
+                }
+                
+                verseTextArea.value = `Please enter the verse text manually. (API temporarily unavailable)`;
+            }
+        }
+
+        function loadTestVerse() {
+            // Manually set a test verse for immediate testing
+            const bookSelect = document.getElementById('book');
+            const chapterSelect = document.getElementById('chapter');
+            const verseFromSelect = document.getElementById('verse_from');
+            const verseToSelect = document.getElementById('verse_to');
+            const verseTextArea = document.getElementById('verse_text');
+            
+            // Set the form values
+            bookSelect.value = 'John';
+            
+            // Trigger chapter update
+            updateChapters();
+            setTimeout(() => {
+                chapterSelect.value = '3';
+                updateVerses();
+                setTimeout(() => {
+                    verseFromSelect.value = '16';
+                    verseToSelect.value = '16';
+                    verseTextArea.value = 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.';
+                    
+                    // Update preview with test verse
+                    updatePreview();
+                }, 100);
+            }, 100);
+        }
+
         function toggleWord(word, element) {
             console.log('Toggling word:', word);
             if (selectedWords.includes(word)) {
@@ -21,26 +540,101 @@
             updatePreview();
         }
 
+        function updateVerseSettings() {
+            verseTextSize = parseInt(document.getElementById('verseTextSize').value);
+            verseSideMargins = parseInt(document.getElementById('verseSideMargins').value);
+            
+            // Update the display values immediately
+            document.getElementById('textSizeValue').textContent = verseTextSize;
+            document.getElementById('marginValue').textContent = verseSideMargins;
+            
+            console.log('Updated verse settings:', {
+                verseTextSize: verseTextSize,
+                verseSideMargins: verseSideMargins
+            });
+            console.log('Calling updatePreview from updateVerseSettings');
+            updatePreview();
+        }
+
         function updatePreview() {
+            console.log('=== updatePreview called ===');
             console.log('Selected words:', selectedWords);
-            const verseRef = {{ verse_ref | tojson | safe }};
-            const verseLines = {{ verse_lines | tojson | safe }};
+            
+            // Get verse data from the form, whether from template or user input
+            let verseRef = '';
+            let verseLines = [];
+            
+            {% if verse_ref and words %}
+            verseRef = {{ verse_ref | tojson | safe }};
+            verseLines = {{ verse_lines | tojson | safe }};
+            console.log('Using template data:', {verseRef, verseLines});
+            {% else %}
+            // If no template data, try to get from form fields
+            const bookSelect = document.getElementById('book');
+            const chapterSelect = document.getElementById('chapter');
+            const verseFromSelect = document.getElementById('verse_from');
+            const verseToSelect = document.getElementById('verse_to');
+            const verseTextArea = document.getElementById('verse_text');
+            
+            console.log('Form field values:', {
+                book: bookSelect?.value,
+                chapter: chapterSelect?.value,
+                verseFrom: verseFromSelect?.value,
+                verseTo: verseToSelect?.value,
+                verseText: verseTextArea?.value
+            });
+            
+            if (bookSelect?.value && chapterSelect?.value && verseFromSelect?.value && verseToSelect?.value) {
+                const fromVerse = verseFromSelect.value;
+                const toVerse = verseToSelect.value;
+                verseRef = `${bookSelect.value} ${chapterSelect.value}:${fromVerse}${fromVerse !== toVerse ? `-${toVerse}` : ''}`;
+                
+                if (verseTextArea?.value && verseTextArea.value.trim() && 
+                    !verseTextArea.value.includes('Loading') && 
+                    !verseTextArea.value.includes('Please enter')) {
+                    verseLines = verseTextArea.value.split('\n').filter(line => line.trim());
+                }
+                console.log('Using form data:', {verseRef, verseLines});
+            } else {
+                console.log('Insufficient form data for preview');
+            }
+            {% endif %}
+            
+            console.log('Final preview data:', {
+                verseRef, 
+                verseLines, 
+                selectedWords,
+                verseTextSize,
+                verseSideMargins
+            });
+            
             fetch('/generate_svg', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ selected_words: selectedWords, verse_ref: verseRef, verse_lines: verseLines })
+                body: JSON.stringify({ 
+                    selected_words: selectedWords, 
+                    verse_ref: verseRef, 
+                    verse_lines: verseLines,
+                    verse_text_size: verseTextSize,
+                    verse_margin_left: verseSideMargins,
+                    verse_margin_right: verseSideMargins
+                })
             })
             .then(response => {
+                console.log('Response status:', response.status, response.ok);
                 if (!response.ok) {
                     throw new Error('Network response was not ok');
                 }
                 return response.json();
             })
             .then(data => {
+                console.log('Response data:', data);
                 const preview = document.getElementById('preview');
                 if (data.error) {
+                    console.log('Showing error:', data.error);
                     preview.innerHTML = `<p class="text-red-500">${data.error}</p>`;
                 } else {
+                    console.log('Showing SVG content');
                     preview.innerHTML = data.svg;
                 }
             })
@@ -52,10 +646,15 @@
 
         function printSvg(filename) {
             console.log('Printing:', filename);
+            {% if verse_ref and words %}
             const verseRef = {{ verse_ref | tojson | safe }};
             const verseLines = {{ verse_lines | tojson | safe }};
+            {% else %}
+            const verseRef = '';
+            const verseLines = [];
+            {% endif %}
             const verse = verseLines.join('\n');
-            const url = `/print/${filename}?verse_ref=${encodeURIComponent(verseRef)}&verse_lines=${encodeURIComponent(verse)}&${selectedWords.map(w => `words=${encodeURIComponent(w)}`).join('&')}`;
+            const url = `/print/${filename}?verse_ref=${encodeURIComponent(verseRef)}&verse_lines=${encodeURIComponent(verse)}&verse_text_size=${verseTextSize}&verse_margin_left=${verseSideMargins}&verse_margin_right=${verseSideMargins}&${selectedWords.map(w => `words=${encodeURIComponent(w)}`).join('&')}`;
             const win = window.open(url, '_blank');
             win.onload = function() {
                 win.print();
@@ -63,25 +662,200 @@
         }
 
         window.onload = function() {
+            populateBooks();
+            
+            // Restore form state if form data exists
+            {% if form_data %}
+            const formData = {
+                translation: {{ form_data.translation | tojson | safe }},
+                book: {{ form_data.book | tojson | safe }},
+                chapter: {{ form_data.chapter | tojson | safe }},
+                verse_from: {{ form_data.verse_from | tojson | safe }},
+                verse_to: {{ form_data.verse_to | tojson | safe }},
+                verse_text: {{ form_data.verse_text | tojson | safe }}
+            };
+            
+            console.log('Restoring form state:', formData);
+            
+            // Restore translation
+            if (formData.translation) {
+                document.getElementById('translation').value = formData.translation;
+                selectedTranslation = formData.translation;
+            }
+            
+            // Restore book selection and trigger dependent updates
+            if (formData.book) {
+                setTimeout(() => {
+                    document.getElementById('book').value = formData.book;
+                    updateChapters();
+                    
+                    if (formData.chapter) {
+                        setTimeout(() => {
+                            document.getElementById('chapter').value = formData.chapter;
+                            updateVerses();
+                            
+                            if (formData.verse_from) {
+                                setTimeout(() => {
+                                    document.getElementById('verse_from').value = formData.verse_from;
+                                    updateToVerseOptions();
+                                    
+                                    if (formData.verse_to) {
+                                        setTimeout(() => {
+                                            document.getElementById('verse_to').value = formData.verse_to;
+                                            
+                                            // Restore verse text AFTER all dropdown updates are complete
+                                            if (formData.verse_text) {
+                                                setTimeout(() => {
+                                                    document.getElementById('verse_text').value = formData.verse_text;
+                                                    console.log('Restored verse text:', formData.verse_text);
+                                                }, 100);
+                                            }
+                                        }, 100);
+                                    } else if (formData.verse_text) {
+                                        // Restore verse text even if verse_to is not set
+                                        setTimeout(() => {
+                                            document.getElementById('verse_text').value = formData.verse_text;
+                                            console.log('Restored verse text (no verse_to):', formData.verse_text);
+                                        }, 200);
+                                    }
+                                }, 100);
+                            } else if (formData.verse_text) {
+                                // Restore verse text even if verse_from is not set
+                                setTimeout(() => {
+                                    document.getElementById('verse_text').value = formData.verse_text;
+                                    console.log('Restored verse text (no verse_from):', formData.verse_text);
+                                }, 200);
+                            }
+                        }, 100);
+                    } else if (formData.verse_text) {
+                        // Restore verse text even if chapter is not set
+                        setTimeout(() => {
+                            document.getElementById('verse_text').value = formData.verse_text;
+                            console.log('Restored verse text (no chapter):', formData.verse_text);
+                        }, 200);
+                    }
+                }, 100);
+            } else if (formData.verse_text) {
+                // Restore verse text even if book is not set
+                setTimeout(() => {
+                    document.getElementById('verse_text').value = formData.verse_text;
+                    console.log('Restored verse text (no book):', formData.verse_text);
+                }, 200);
+            }
+            {% endif %}
+            
+            {% if verse_ref and words %}
             updatePreview();
+            {% endif %}
         };
     </script>
 </head>
-<body class="bg-gray-100 flex flex-col items-center min-h-screen p-4">
-    <h1 class="text-2xl font-bold mb-4">Select Words from {{ verse_ref }}</h1>
-    <p class="text-gray-700 mb-4">Verse Text: {{ verse_lines | join('\n') }}</p>
-    <div class="flex flex-wrap gap-2 mb-4 max-w-2xl">
-        {% for word in words %}
-            <span onclick="toggleWord('{{ word }}', this)" class="bg-gray-200 px-3 py-1 rounded-full cursor-pointer hover:bg-gray-300">{{ word }}</span>
-        {% endfor %}
-    </div>
-    <div class="flex justify-center mb-4">
-        <button onclick="updatePreview()" class="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600">Refresh Preview</button>
-    </div>
-    <div id="preview" class="bg-white p-4 rounded-lg shadow-lg max-w-3xl mb-4"></div>
-    <div class="flex gap-4">
-        <button onclick="printSvg('puzzle.svg')" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600">Print Puzzle SVG</button>
-        <button onclick="printSvg('solution.svg')" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600">Print Solution SVG</button>
+<body class="bg-gray-100 min-h-screen p-4">
+    <div class="max-w-4xl mx-auto">
+        <!-- Verse Input Section -->
+        <div class="bg-white p-6 rounded-lg shadow-lg mb-6">
+            <h1 class="text-2xl font-bold mb-4 text-center">Word Search Generator</h1>
+            <form method="POST" action="/select_words" class="space-y-4">
+                <!-- Translation Selection -->
+                <div>
+                    <label for="translation" class="block text-sm font-medium text-gray-700">Translation</label>
+                    <select id="translation" name="translation" onchange="updateTranslation()" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                        <option value="eng_kjv" {% if not form_data or form_data.translation == 'eng_kjv' %}selected{% endif %}>King James Version (KJV)</option>
+                        <option value="eng_kja" {% if form_data and form_data.translation == 'eng_kja' %}selected{% endif %}>King James Version + Apocrypha</option>
+                        <option value="eng_cpb" {% if form_data and form_data.translation == 'eng_cpb' %}selected{% endif %}>KJV Cambridge Paragraph Bible</option>
+                        <option value="BSB" {% if form_data and form_data.translation == 'BSB' %}selected{% endif %}>Berean Standard Bible</option>
+                        <option value="eng_esv" {% if form_data and form_data.translation == 'eng_esv' %}selected{% endif %}>English Standard Version (ESV)</option>
+                        <option value="eng_niv" {% if form_data and form_data.translation == 'eng_niv' %}selected{% endif %}>New International Version (NIV)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="book" class="block text-sm font-medium text-gray-700">Book</label>
+                    <select id="book" name="book" onchange="updateChapters()" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                        <option value="">Select a book...</option>
+                    </select>
+                </div>
+                <div class="flex space-x-4">
+                    <div class="flex-1">
+                        <label for="chapter" class="block text-sm font-medium text-gray-700">Chapter</label>
+                        <select id="chapter" name="chapter" onchange="updateVerses()" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                            <option value="">Select chapter...</option>
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <label for="verse_from" class="block text-sm font-medium text-gray-700">From Verse</label>
+                        <select id="verse_from" name="verse_from" onchange="updateToVerseOptions()" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                            <option value="">From verse...</option>
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <label for="verse_to" class="block text-sm font-medium text-gray-700">To Verse</label>
+                        <select id="verse_to" name="verse_to" onchange="fetchVerseText()" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                            <option value="">To verse...</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label for="verse_text" class="block text-sm font-medium text-gray-700">Verse Text</label>
+                    <textarea id="verse_text" name="verse_text" rows="4" class="mt-1 block w-full border border-gray-300 rounded-md p-2" placeholder="Verse text will appear here automatically...">{% if form_data and form_data.verse_text %}{{ form_data.verse_text }}{% else %}{{ request.form.get('verse_text', '') }}{% endif %}</textarea>
+                </div>
+                <button type="submit" class="w-full bg-blue-500 text-white py-2 rounded-md hover:bg-blue-600">Extract Words</button>
+            </form>
+        </div>
+
+        {% if verse_ref and words %}
+        <!-- Word Selection Section -->
+        <div class="space-y-6">
+            <div class="flex flex-wrap gap-2">
+                {% for word in words %}
+                    <span onclick="toggleWord('{{ word }}', this)" class="bg-gray-200 px-3 py-1 rounded-full cursor-pointer hover:bg-gray-300">{{ word }}</span>
+                {% endfor %}
+            </div>
+            
+            <div class="flex justify-center">
+                <button onclick="updatePreview()" class="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600">Refresh Preview</button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Verse Formatting Controls - Always Visible -->
+        <div class="bg-white p-4 rounded-lg shadow-md mb-6 mt-8">
+            <h3 class="text-lg font-semibold mb-3">Verse Formatting</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="verseTextSize" class="block text-sm font-medium text-gray-700 mb-1">Text Size</label>
+                    <input type="range" id="verseTextSize" min="8" max="36" value="12" 
+                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                           oninput="updateVerseSettings()">
+                    <span class="text-xs text-gray-500">8px - 36px (Current: <span id="textSizeValue">18</span>px)</span>
+                </div>
+                <div>
+                    <label for="verseSideMargins" class="block text-sm font-medium text-gray-700 mb-1">Side Margins</label>
+                    <input type="range" id="verseSideMargins" min="0" max="256" value="64" 
+                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                           oninput="updateVerseSettings()">
+                    <span class="text-xs text-gray-500">0px -256px (Current: <span id="marginValue">64</span>px)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preview Section - Always Visible -->
+        <div class="bg-white p-4 rounded-lg shadow-lg mb-6">
+            <h3 class="text-lg font-semibold mb-3">Preview</h3>
+            <div id="preview" class="border border-gray-200 p-4 rounded">
+                <p class="text-gray-500 italic">Select a verse above to see preview. Use the sliders to adjust formatting.</p>
+            </div>
+        </div>
+
+        {% if verse_ref and words %}
+        <!-- Word Selection Section -->
+        <div class="space-y-6">
+            <div class="flex gap-4 justify-center">
+                <button onclick="printSvg('puzzle.svg')" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600">Print Puzzle SVG</button>
+                <button onclick="printSvg('solution.svg')" class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600">Print Solution SVG</button>
+            </div>
+        </div>
+        {% endif %}
+
     </div>
 </body>
 </html>
